@@ -84,38 +84,47 @@ export const YouTubeCinema: React.FC<YouTubeCinemaProps> = ({ onNavigate }) => {
     }
 
     let cancelled = false;
+    let consecutiveErrors = 0;
     setPlayerError(null);
     const container = mountNodeRef.current;
     container.innerHTML = '';
-    const innerTarget = document.createElement('div');
-    innerTarget.className = 'w-full h-full';
-    container.appendChild(innerTarget);
+
+    const originParam =
+      typeof window !== 'undefined' && window.location?.origin
+        ? `&origin=${encodeURIComponent(window.location.origin)}`
+        : '';
+    const embedSrc =
+      selectedSource.type === 'playlist'
+        ? `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(
+            selectedSource.youtubeId
+          )}&enablejsapi=1&autoplay=1&rel=0&modestbranding=1&playsinline=1&fs=1${originParam}`
+        : `https://www.youtube.com/embed/${encodeURIComponent(
+            selectedSource.youtubeId
+          )}?enablejsapi=1&autoplay=1&rel=0&modestbranding=1&playsinline=1&fs=1${originParam}`;
+
+    const iframeEl = document.createElement('iframe');
+    iframeEl.className = 'h-full w-full border-0';
+    iframeEl.src = embedSrc;
+    iframeEl.allow =
+      'accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';
+    iframeEl.allowFullscreen = true;
+    iframeEl.referrerPolicy = 'strict-origin-when-cross-origin';
+    container.appendChild(iframeEl);
 
     loadYouTubeIframeApi()
       .then((YT) => {
         if (cancelled) return;
-        const playerVars: Record<string, string | number> = {
-          autoplay: 1,
-          rel: 0,
-          modestbranding: 1,
-          playsinline: 1,
-          fs: 1,
-        };
-        if (selectedSource.type === 'playlist') {
-          playerVars.listType = 'playlist';
-          playerVars.list = selectedSource.youtubeId;
-        }
-
-        playerRef.current = new YT.Player(innerTarget, {
-          width: '100%',
-          height: '100%',
-          videoId: selectedSource.type === 'video' ? selectedSource.youtubeId : undefined,
-          playerVars,
+        playerRef.current = new YT.Player(iframeEl, {
           events: {
             onError: (e) => {
               if (cancelled) return;
-              // If one video in playlist isn't embeddable (101/150), auto-skip to next
-              if (selectedSource.type === 'playlist' && (e.data === 101 || e.data === 150 || e.data === 100)) {
+              // If one video in playlist isn't embeddable or invalid (2/100/101/150), auto-skip to next
+              if (
+                selectedSource.type === 'playlist' &&
+                consecutiveErrors < 5 &&
+                (e.data === 2 || e.data === 100 || e.data === 101 || e.data === 150)
+              ) {
+                consecutiveErrors += 1;
                 try {
                   playerRef.current?.nextVideo();
                   return;
@@ -130,10 +139,8 @@ export const YouTubeCinema: React.FC<YouTubeCinemaProps> = ({ onNavigate }) => {
           },
         });
       })
-      .catch((err) => {
-        if (!cancelled) {
-          setPlayerError(err instanceof Error ? err.message : 'Không tải được YouTube.');
-        }
+      .catch(() => {
+        // Even if YT JS API fails to attach, the native iframe still plays videoseries
       });
 
     return () => {
@@ -299,9 +306,9 @@ export const YouTubeCinema: React.FC<YouTubeCinemaProps> = ({ onNavigate }) => {
   const isAlmostDone = activeYoutubeSession.remainingSec <= 60;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-3 pb-10 pt-3 md:px-5">
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-3 px-3 pb-4 pt-2 md:px-5">
       {/* Top Timer Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border-4 border-white bg-white/95 px-4 py-3 shadow-toy-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-3xl border-4 border-white bg-white/95 px-4 py-2 shadow-toy-sm">
         <div className="flex items-center gap-3">
           <button
             type="button"

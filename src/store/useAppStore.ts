@@ -98,7 +98,14 @@ function normalizeStateForToday(raw: AppState): AppState {
       ...initial.activeYoutubeSession,
       ...(raw.activeYoutubeSession || {}),
     },
-    videos: Array.isArray(raw.videos) && raw.videos.length > 0 ? raw.videos : initial.videos,
+    videos:
+      Array.isArray(raw.videos) && raw.videos.length > 0
+        ? raw.videos.map((v) =>
+            v.youtubeId === 'UU7V_b1e7DkI5YyN7h0z9wgw'
+              ? { ...v, youtubeId: 'UUS94J1s6-qc8v7btCdS2pNg' }
+              : v
+          )
+        : initial.videos,
     unlockedIds: Array.isArray(raw.unlockedIds)
       ? Array.from(new Set([...initial.unlockedIds, ...raw.unlockedIds]))
       : initial.unlockedIds,

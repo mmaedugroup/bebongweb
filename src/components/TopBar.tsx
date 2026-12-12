@@ -40,8 +40,8 @@ export const TopBar: React.FC<TopBarProps> = ({ currentScreen, onNavigate }) => 
   };
 
   return (
-    <header className="sticky top-0 z-30 border-b border-pink-200/70 bg-white/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-2.5 md:px-5">
+    <header className="sticky top-0 z-30 shrink-0 border-b border-pink-200/70 bg-white/85 backdrop-blur-md">
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-3 py-1.5 md:px-5 md:py-2">
         {/* Left: Home + Child Name */}
         <div className="flex items-center gap-2">
           {currentScreen !== 'home' ? (

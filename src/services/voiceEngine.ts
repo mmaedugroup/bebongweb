@@ -1,6 +1,7 @@
 import { soundEngine } from './soundEngine';
 
 let cachedVoices: SpeechSynthesisVoice[] = [];
+let currentUtterance: SpeechSynthesisUtterance | null = null;
 
 function refreshVoices() {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
@@ -40,6 +41,7 @@ export function speakVi(text: string, rate = 0.96, onEnd?: () => void) {
   try {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
+    currentUtterance = utter;
     const voice = pickVoice('vi', ['google', 'hoaimy', 'linh', 'an', 'viet']);
     if (voice) utter.voice = voice;
     utter.lang = 'vi-VN';
@@ -47,10 +49,12 @@ export function speakVi(text: string, rate = 0.96, onEnd?: () => void) {
     utter.pitch = 1.12;
     soundEngine.setBgMusicDuck(true);
     utter.onend = () => {
+      if (currentUtterance === utter) currentUtterance = null;
       soundEngine.setBgMusicDuck(false);
       onEnd?.();
     };
     utter.onerror = () => {
+      if (currentUtterance === utter) currentUtterance = null;
       soundEngine.setBgMusicDuck(false);
       onEnd?.();
     };
@@ -69,6 +73,7 @@ export function speakEn(text: string, slow = false, onEnd?: () => void) {
   try {
     window.speechSynthesis.cancel();
     const utter = new SpeechSynthesisUtterance(text);
+    currentUtterance = utter;
     const voice = pickVoice('en-US', [
       'google us english',
       'samantha',
@@ -87,10 +92,12 @@ export function speakEn(text: string, slow = false, onEnd?: () => void) {
     utter.pitch = 1.15;
     soundEngine.setBgMusicDuck(true);
     utter.onend = () => {
+      if (currentUtterance === utter) currentUtterance = null;
       soundEngine.setBgMusicDuck(false);
       onEnd?.();
     };
     utter.onerror = () => {
+      if (currentUtterance === utter) currentUtterance = null;
       soundEngine.setBgMusicDuck(false);
       onEnd?.();
     };
@@ -179,6 +186,22 @@ function levenshtein(a: string, b: string): number {
   return dp[m][n];
 }
 
+function phoneticSkeleton(word: string): string {
+  return word
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .replace(/ph/g, 'f')
+    .replace(/qu/g, 'kw')
+    .replace(/th/g, 't')
+    .replace(/sh/g, 's')
+    .replace(/ch/g, 'c')
+    .replace(/[ckq]/g, 'k')
+    .replace(/z/g, 's')
+    .replace(/v/g, 'w')
+    .replace(/j/g, 'd')
+    .replace(/(.)\1+/g, '$1');
+}
+
 function isWordMatch(
   targetWord: string,
   spokenWords: string[],
@@ -187,14 +210,29 @@ function isWordMatch(
   const normTarget = targetWord.toLowerCase().replace(/[^a-z0-9]/g, '');
   if (!normTarget) return true;
   const accepted = [normTarget, ...(aliases?.[normTarget] || [])];
+  const joinedSpoken = spokenWords.join('');
+
+  if (normTarget.length >= 3 && joinedSpoken.includes(normTarget)) {
+    return true;
+  }
 
   for (const cand of spokenWords) {
+    const candSkel = phoneticSkeleton(cand);
     for (const acc of accepted) {
       if (cand === acc) return true;
+      const accSkel = phoneticSkeleton(acc);
+      if (candSkel && accSkel && candSkel === accSkel) return true;
+
       const maxLen = Math.max(cand.length, acc.length);
       if (maxLen >= 3) {
         const sim = 1 - levenshtein(cand, acc) / maxLen;
-        if (sim >= 0.72) return true;
+        if (sim >= 0.58) return true;
+        if (candSkel.length >= 3 && accSkel.length >= 3) {
+          const skelSim = 1 - levenshtein(candSkel, accSkel) / Math.max(candSkel.length, accSkel.length);
+          if (skelSim >= 0.65) return true;
+        }
+      } else if (cand.length >= 1 && acc.length >= 1) {
+        if (cand[0] === acc[0] && levenshtein(cand, acc) <= 1) return true;
       }
     }
   }
@@ -255,7 +293,9 @@ export function evaluatePronunciation(
   const passed =
     displayWords.length === 1
       ? bestResult.matchedCount === 1
-      : bestResult.scorePct >= 60;
+      : displayWords.length === 2
+      ? bestResult.scorePct >= 50
+      : bestResult.scorePct >= 45;
 
   return {
     passed,
@@ -288,10 +328,12 @@ export function startPronunciationCheck(
   let rafId: number | null = null;
   let rec: SpeechRecLike | null = null;
   let timeoutId: number | null = null;
+  let silenceDebounceId: number | null = null;
 
   const cleanup = () => {
     if (rafId !== null) cancelAnimationFrame(rafId);
     if (timeoutId !== null) window.clearTimeout(timeoutId);
+    if (silenceDebounceId !== null) window.clearTimeout(silenceDebounceId);
     if (micStream) {
       micStream.getTracks().forEach((t) => t.stop());
       micStream = null;
@@ -394,8 +436,10 @@ export function startPronunciationCheck(
     rec.maxAlternatives = 5;
 
     rec.onresult = (ev) => {
+      let hasFinal = false;
       for (let i = 0; i < ev.results.length; i += 1) {
-        const resultItem = ev.results[i];
+        const resultItem = ev.results[i] as ArrayLike<{ transcript: string }> & { isFinal?: boolean };
+        if (resultItem.isFinal) hasFinal = true;
         for (let j = 0; j < resultItem.length; j += 1) {
           const t = (resultItem[j]?.transcript || '').trim();
           if (t && !collectedAlternatives.includes(t)) {
@@ -405,8 +449,19 @@ export function startPronunciationCheck(
       }
 
       const check = evaluatePronunciation(targetText, collectedAlternatives, phoneticAliases);
-      if (check.passed && check.scorePct >= 80) {
-        window.setTimeout(() => finish(false), 380);
+      if (check.passed) {
+        window.setTimeout(() => finish(false), 220);
+        return;
+      }
+
+      if (hasFinal && collectedAlternatives.length > 0) {
+        window.setTimeout(() => finish(false), 260);
+        return;
+      }
+
+      if (collectedAlternatives.length > 0) {
+        if (silenceDebounceId !== null) window.clearTimeout(silenceDebounceId);
+        silenceDebounceId = window.setTimeout(() => finish(false), 950);
       }
     };
 
@@ -427,10 +482,10 @@ export function startPronunciationCheck(
     finish(true);
   }
 
-  // Max 5 seconds listen window
+  // Max 4 seconds listen window for snappy feedback
   timeoutId = window.setTimeout(() => {
     finish(false);
-  }, 5000);
+  }, 4000);
 
   return {
     stop: () => {

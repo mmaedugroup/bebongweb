@@ -241,13 +241,16 @@ export const VietnameseGame: React.FC<VietnameseGameProps> = ({ onNavigate }) =>
         advanceOrFinish(earnedStars, 1);
       };
 
-      advanceTimerRef.current = window.setTimeout(proceed, 5500);
+      const successSpeech = `Bé Bông giỏi lắm, ghép đúng rồi! Đánh vần là: ${item.spellingAudio}`;
+      const fallbackMs = Math.max(9500, successSpeech.length * 140);
+      advanceTimerRef.current = window.setTimeout(proceed, fallbackMs);
 
       speakVi(
-        `Bé Bông giỏi lắm, ghép đúng rồi! Đánh vần là: ${item.spellingAudio}`,
+        successSpeech,
         0.95,
         () => {
-          window.setTimeout(proceed, 450);
+          if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
+          advanceTimerRef.current = window.setTimeout(proceed, 650);
         }
       );
     } else {

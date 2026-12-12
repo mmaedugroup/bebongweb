@@ -11,6 +11,7 @@ import { CastleWorld } from './components/CastleWorld';
 import { YouTubeCinema } from './components/YouTubeCinema';
 import { ParentDashboard } from './components/ParentDashboard';
 import { HealthOverlays } from './components/HealthOverlays';
+import { ViewportFit } from './components/ViewportFit';
 import { soundEngine } from './services/soundEngine';
 import { stopSpeaking } from './services/voiceEngine';
 
@@ -146,23 +147,25 @@ const MainShell: React.FC = () => {
   ]);
 
   return (
-    <div className="relative min-h-screen overflow-x-hidden pb-6">
+    <div className="relative flex h-[100dvh] w-full flex-col overflow-hidden">
       <CastleBackdrop />
       <TopBar currentScreen={screen} onNavigate={handleNavigate} />
 
-      <main className="relative">
-        {screen === 'home' && <HomeHub onNavigate={handleNavigate} />}
-        {screen === 'vietnamese' && <VietnameseGame onNavigate={handleNavigate} />}
-        {screen === 'math' && <MathGame onNavigate={handleNavigate} />}
-        {screen === 'english' && <EnglishGame onNavigate={handleNavigate} />}
-        {screen === 'castle' &&
-          (ENABLE_CASTLE_WORLD ? (
-            <CastleWorld onNavigate={handleNavigate} />
-          ) : (
-            <HomeHub onNavigate={handleNavigate} />
-          ))}
-        {screen === 'cinema' && <YouTubeCinema onNavigate={handleNavigate} />}
-        {screen === 'parent' && <ParentDashboard onNavigate={handleNavigate} />}
+      <main className="relative min-h-0 flex-1">
+        <ViewportFit enabled={screen !== 'parent'}>
+          {screen === 'home' && <HomeHub onNavigate={handleNavigate} />}
+          {screen === 'vietnamese' && <VietnameseGame onNavigate={handleNavigate} />}
+          {screen === 'math' && <MathGame onNavigate={handleNavigate} />}
+          {screen === 'english' && <EnglishGame onNavigate={handleNavigate} />}
+          {screen === 'castle' &&
+            (ENABLE_CASTLE_WORLD ? (
+              <CastleWorld onNavigate={handleNavigate} />
+            ) : (
+              <HomeHub onNavigate={handleNavigate} />
+            ))}
+          {screen === 'cinema' && <YouTubeCinema onNavigate={handleNavigate} />}
+          {screen === 'parent' && <ParentDashboard onNavigate={handleNavigate} />}
+        </ViewportFit>
       </main>
 
       <HealthOverlays

@@ -247,7 +247,7 @@ export const EnglishGame: React.FC<EnglishGameProps> = ({ onNavigate }) => {
           recordAttempt('english', true, currentItem.text, level);
           soundEngine.playCorrect();
 
-          const isSuper = res.scorePct >= 85;
+          const isSuper = res.scorePct >= 80;
           const starsEarned = isSuper ? 3 : 2;
           const gemsEarned = isSuper ? 2 : 1;
 
@@ -257,7 +257,9 @@ export const EnglishGame: React.FC<EnglishGameProps> = ({ onNavigate }) => {
 
           setFeedback({
             type: 'success',
-            message: `Bé Bông giỏi lắm, đọc đúng rồi! "${currentItem.text}" nghĩa là ${currentItem.viMeaning} (${res.scorePct}%) +${starsEarned} ⭐`,
+            message: isSuper
+              ? `Xuất sắc quá Bé Bông ơi! "${currentItem.text}" (${currentItem.viMeaning}) siêu chuẩn! +${starsEarned} ⭐`
+              : `Giỏi lắm! Bông đọc "${currentItem.text}" (${currentItem.viMeaning}) rất tốt rồi! +${starsEarned} ⭐`,
           });
 
           let moved = false;
@@ -269,28 +271,38 @@ export const EnglishGame: React.FC<EnglishGameProps> = ({ onNavigate }) => {
           };
 
           // Safety fallback in case SpeechSynthesis callbacks don't fire
-          advanceTimerRef.current = window.setTimeout(proceed, 4800);
+          advanceTimerRef.current = window.setTimeout(proceed, 8500);
 
-          // Speak explicit confirmation + Vietnamese meaning + English answer
+          // Speak explicit confirmation + Vietnamese meaning + English answer (helps improve even on lenient pass)
           speakVi(
-            `Bé Bông giỏi lắm, đọc đúng rồi! ${currentItem.viMeaning}, tiếng Anh đọc là`,
-            0.96,
+            isSuper
+              ? `Xuất sắc quá Bé Bông ơi! ${currentItem.viMeaning}, tiếng Anh là`
+              : `Giỏi lắm Bé Bông! Bông nghe lại để nói tròn vành hơn nữa nhé`,
+            0.98,
             () => {
               speakEn(currentItem.text, false, () => {
-                window.setTimeout(proceed, 400);
+                advanceTimerRef.current = window.setTimeout(proceed, 450);
               });
             }
           );
         } else {
           recordAttempt('english', false, currentItem.text, level);
           soundEngine.playWrong();
-          speakVi('Chưa rõ lắm rồi, Bé Bông nghe mẫu lại rồi đọc rõ hơn nhé!');
-          setFeedback({
-            type: 'try',
-            message: res.noSpeechDetected
-              ? 'Thỏ chưa nghe thấy tiếng Bé Bông. Bông bấm Micro và đọc to rõ hơn nhé!'
-              : 'Gần đúng rồi! Bông nghe mẫu lại và đọc rõ từng chữ nhé (đúng mới được ⭐ nha)!',
-          });
+          if (res.noSpeechDetected) {
+            speakVi('Thỏ chưa nghe rõ, Bé Bông nói to hơn một chút nhé!');
+            setFeedback({
+              type: 'try',
+              message: 'Thỏ chưa nghe thấy tiếng Bé Bông. Bông bấm Micro và nói to hơn một chút nhé!',
+            });
+          } else {
+            speakVi('Gần đúng rồi! Bông nghe chậm lại một chút rồi đọc lại nhé!', 0.98, () => {
+              speakEn(currentItem.text, true);
+            });
+            setFeedback({
+              type: 'try',
+              message: 'Gần đúng rồi! Bông nghe chậm lại câu mẫu rồi đọc lại nhé!',
+            });
+          }
         }
       }
     );

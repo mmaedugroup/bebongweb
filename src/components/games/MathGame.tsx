@@ -389,10 +389,12 @@ export const MathGame: React.FC<MathGameProps> = ({ onNavigate }) => {
       };
 
       // Safety fallback in case SpeechSynthesis callbacks don't fire
-      advanceTimerRef.current = window.setTimeout(proceed, 6000);
+      const fullSpeech = explanation + levelUpSpeech;
+      advanceTimerRef.current = window.setTimeout(proceed, Math.max(8500, fullSpeech.length * 130));
 
-      speakVi(explanation + levelUpSpeech, 0.95, () => {
-        window.setTimeout(proceed, 450);
+      speakVi(fullSpeech, 0.95, () => {
+        if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
+        advanceTimerRef.current = window.setTimeout(proceed, 550);
       });
     } else {
       setStreak(0);

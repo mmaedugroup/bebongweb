@@ -40,9 +40,9 @@ export const GameShell: React.FC<GameShellProps> = ({
   const canOpenCinema = state.stars >= state.settings.starsPerYoutubeSession;
 
   return (
-    <div className="mx-auto flex w-full max-w-4xl flex-col gap-4 px-4 pb-10 pt-3">
+    <div className="mx-auto flex w-full max-w-4xl flex-col gap-3 px-3 pb-4 pt-2 sm:px-4">
       {/* Header strip */}
-      <div className={`flex flex-wrap items-center justify-between gap-3 rounded-3xl border-4 border-white bg-gradient-to-r ${accentGradient} p-4 shadow-toy-sm`}>
+      <div className={`flex flex-wrap items-center justify-between gap-2 rounded-3xl border-4 border-white bg-gradient-to-r ${accentGradient} px-4 py-2.5 shadow-toy-sm md:py-3`}>
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -166,7 +166,7 @@ export const GameShell: React.FC<GameShellProps> = ({
           </div>
         </div>
       ) : (
-        <div className="rounded-[2rem] border-4 border-white bg-white/92 p-5 shadow-toy md:p-7">
+        <div className="rounded-[2rem] border-4 border-white bg-white/92 p-4 shadow-toy md:p-5">
           {children}
         </div>
       )}

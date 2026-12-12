@@ -187,7 +187,7 @@ export const DEFAULT_VIDEO_SOURCES: VideoSource[] = [
     title: 'Like Nastya Show (Tiếng Anh)',
     subtitle: 'Các câu chuyện phiêu lưu & đồ chơi thú vị',
     type: 'playlist',
-    youtubeId: 'UU7V_b1e7DkI5YyN7h0z9wgw',
+    youtubeId: 'UUS94J1s6-qc8v7btCdS2pNg',
     category: 'nastya',
     emoji: '🎀',
     color: 'from-purple-200 to-pink-200',
