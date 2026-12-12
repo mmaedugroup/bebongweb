@@ -2,9 +2,9 @@
 
 ## 1. Thông tin dự án & Môi trường
 - **Repository:** `https://github.com/mmaedugroup/bebongweb.git` (nhánh chính: `main`)
-- **Tác giả / Tài khoản dự án:** `mmaedugroup@gmail.com`
+- **Tác giả / Tài khoản GitHub:** `mmaedugroup@gmail.com`
 - **Tech stack:** React 18, TypeScript, Vite, Tailwind CSS
-- **Hosting:** Firebase Hosting (Project: `laudai-bebong`, Site: `be-bong`, thư mục build: `dist`)
+- **Hosting:** Firebase Hosting (Project: `laudai-bebong`, Site: `be-bong`, URL: `https://be-bong.web.app`, Tài khoản Firebase: `huynhdangpgs@gmail.com`, thư mục build: `dist`)
 
 ## 2. Quy tắc bắt buộc sau MỖI phiên làm việc (End-of-Session Checklist)
 Sau khi hoàn thành chỉnh sửa code trong mỗi phiên, **luôn luôn** thực hiện đầy đủ 4 bước sau trước khi kết thúc (nếu bước nào thiếu quyền/chưa đăng nhập thì báo rõ cho người dùng):
@@ -15,7 +15,8 @@ Sau khi hoàn thành chỉnh sửa code trong mỗi phiên, **luôn luôn** th�
    - Đảm bảo `git config user.email "mmaedugroup@gmail.com"` (cấu hình cục bộ cho repo nếu cần).
    - Chạy `git add -A`, `git commit -m "<mô tả ngắn gọn, rõ ràng>"`, và `git push origin main`.
 3. **Deploy Hosting (Firebase Hosting):**
-   - Chạy `firebase deploy --only hosting` (sau khi đã build `dist/`) để cập nhật bản chạy thực tế lên `be-bong.web.app`.
+   - Đảm bảo đang dùng tài khoản `huynhdangpgs@gmail.com` (`firebase login:use huynhdangpgs@gmail.com` nếu cần).
+   - Chạy `firebase deploy --only hosting` (sau khi đã build `dist/`) để cập nhật bản chạy thực tế lên `https://be-bong.web.app`.
 4. **Kiểm tra chéo đồng bộ giữa thư mục máy & GitHub:**
    - Chạy `git status` → đảm bảo `working tree clean` (không còn file chưa commit/untracked ngoài `.gitignore`).
    - Chạy `git fetch origin` và `git rev-list --left-right --count HEAD...origin/main` → phải trả về `0\t0` (local và `origin/main` trùng khớp hoàn toàn).
