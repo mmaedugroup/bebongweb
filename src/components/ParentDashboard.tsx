@@ -30,13 +30,17 @@ import {
 } from '../services/geminiService';
 import { soundEngine } from '../services/soundEngine';
 
-interface ParentDashboardProps {
-  onNavigate: (screen: ScreenId) => void;
-}
-
 type ParentTab = 'stats' | 'limits' | 'videos' | 'ai' | 'sync';
 
-export const ParentDashboard: React.FC<ParentDashboardProps> = ({ onNavigate }) => {
+interface ParentDashboardProps {
+  onNavigate: (screen: ScreenId) => void;
+  initialTab?: ParentTab;
+}
+
+export const ParentDashboard: React.FC<ParentDashboardProps> = ({
+  onNavigate,
+  initialTab = 'stats',
+}) => {
   const {
     state,
     syncStatus,
@@ -57,7 +61,7 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({ onNavigate }) 
   const [unlocked, setUnlocked] = useState(false);
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState(false);
-  const [tab, setTab] = useState<ParentTab>('stats');
+  const [tab, setTab] = useState<ParentTab>(initialTab);
 
   // Add video form
   const [ytInput, setYtInput] = useState('');
@@ -676,34 +680,108 @@ export const ParentDashboard: React.FC<ParentDashboardProps> = ({ onNavigate }) 
                   className="h-5 w-5 accent-purple-600"
                 />
               </label>
-              <label className="flex items-center justify-between text-sm font-bold text-slate-700">
-                <span>Tự khóa giờ đi ngủ</span>
-                <input
-                  type="checkbox"
-                  checked={settings.bedtimeEnabled}
-                  onChange={(e) => updateSettings({ bedtimeEnabled: e.target.checked })}
-                  className="h-5 w-5 accent-purple-600"
-                />
-              </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="text-xs font-black text-slate-600">
-                  Bắt đầu ngủ từ
-                  <input
-                    type="time"
-                    value={settings.bedtimeStart}
-                    onChange={(e) => updateSettings({ bedtimeStart: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-purple-200 bg-white px-2.5 py-1.5 text-sm font-bold"
-                  />
-                </label>
-                <label className="text-xs font-black text-slate-600">
-                  Mở lại lúc sáng
-                  <input
-                    type="time"
-                    value={settings.bedtimeEnd}
-                    onChange={(e) => updateSettings({ bedtimeEnd: e.target.value })}
-                    className="mt-1 w-full rounded-xl border border-purple-200 bg-white px-2.5 py-1.5 text-sm font-bold"
-                  />
-                </label>
+              <div className="space-y-2.5 rounded-xl border border-purple-100 bg-white/80 p-3">
+                <div className="text-xs font-black text-purple-800">🌙 Chế độ giới hạn giờ đi ngủ</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSettings({
+                        bedtimeEnabled: true,
+                        bedtimeStart: '20:30',
+                        bedtimeEnd: '07:00',
+                      })
+                    }
+                    className={`rounded-xl px-2 py-2 text-xs font-black transition ${
+                      settings.bedtimeEnabled &&
+                      settings.bedtimeStart === '20:30' &&
+                      settings.bedtimeEnd === '07:00'
+                        ? 'bg-purple-600 text-white shadow-sm'
+                        : 'bg-purple-50 text-purple-800 hover:bg-purple-100'
+                    }`}
+                  >
+                    Mặc định (20:30)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSettings({
+                        bedtimeEnabled: true,
+                        bedtimeStart:
+                          settings.bedtimeStart === '20:30' ? '21:30' : settings.bedtimeStart,
+                      })
+                    }
+                    className={`rounded-xl px-2 py-2 text-xs font-black transition ${
+                      settings.bedtimeEnabled &&
+                      !(settings.bedtimeStart === '20:30' && settings.bedtimeEnd === '07:00')
+                        ? 'bg-purple-600 text-white shadow-sm'
+                        : 'bg-purple-50 text-purple-800 hover:bg-purple-100'
+                    }`}
+                  >
+                    Tự đặt giờ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateSettings({ bedtimeEnabled: false })}
+                    className={`rounded-xl px-2 py-2 text-xs font-black transition ${
+                      !settings.bedtimeEnabled
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                    }`}
+                  >
+                    Tắt giới hạn
+                  </button>
+                </div>
+
+                {settings.bedtimeEnabled ? (
+                  <>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[11px] font-bold text-slate-500">Chọn nhanh giờ ngủ:</span>
+                      {['20:30', '21:00', '21:30', '22:00', '22:30'].map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => updateSettings({ bedtimeEnabled: true, bedtimeStart: t })}
+                          className={`rounded-lg px-2 py-1 text-[11px] font-black ${
+                            settings.bedtimeStart === t
+                              ? 'bg-pink-500 text-white'
+                              : 'bg-pink-50 text-pink-700 hover:bg-pink-100'
+                          }`}
+                        >
+                          {t}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <label className="text-xs font-black text-slate-600">
+                        Bắt đầu ngủ từ
+                        <input
+                          type="time"
+                          value={settings.bedtimeStart}
+                          onChange={(e) =>
+                            updateSettings({ bedtimeEnabled: true, bedtimeStart: e.target.value })
+                          }
+                          className="mt-1 w-full rounded-xl border border-purple-200 bg-white px-2.5 py-1.5 text-sm font-bold"
+                        />
+                      </label>
+                      <label className="text-xs font-black text-slate-600">
+                        Mở lại lúc sáng
+                        <input
+                          type="time"
+                          value={settings.bedtimeEnd}
+                          onChange={(e) =>
+                            updateSettings({ bedtimeEnabled: true, bedtimeEnd: e.target.value })
+                          }
+                          className="mt-1 w-full rounded-xl border border-purple-200 bg-white px-2.5 py-1.5 text-sm font-bold"
+                        />
+                      </label>
+                    </div>
+                  </>
+                ) : (
+                  <p className="text-xs font-bold text-emerald-700">
+                    ✓ Đang tắt giới hạn giờ đi ngủ — bé có thể học bất cứ lúc nào.
+                  </p>
+                )}
               </div>
             </div>
 

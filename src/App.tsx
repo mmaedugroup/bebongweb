@@ -36,6 +36,7 @@ function isWithinBedtime(enabled: boolean, startHHMM: string, endHHMM: string): 
 const MainShell: React.FC = () => {
   const { state, tickSecond } = useAppStore();
   const [screen, setScreen] = useState<ScreenId>('home');
+  const [parentInitialTab, setParentInitialTab] = useState<'stats' | 'limits'>('stats');
   const [nowTick, setNowTick] = useState(0);
   const [eyeRestRemainingSec, setEyeRestRemainingSec] = useState<number | null>(null);
   const activeSecondsSinceRestRef = useRef(0);
@@ -53,6 +54,9 @@ const MainShell: React.FC = () => {
 
   const handleNavigate = (next: ScreenId) => {
     stopSpeaking();
+    if (next === 'parent') {
+      setParentInitialTab('stats');
+    }
     setScreen(next);
   };
 
@@ -164,18 +168,26 @@ const MainShell: React.FC = () => {
               <HomeHub onNavigate={handleNavigate} />
             ))}
           {screen === 'cinema' && <YouTubeCinema onNavigate={handleNavigate} />}
-          {screen === 'parent' && <ParentDashboard onNavigate={handleNavigate} />}
+          {screen === 'parent' && (
+            <ParentDashboard onNavigate={handleNavigate} initialTab={parentInitialTab} />
+          )}
         </ViewportFit>
       </main>
 
       <HealthOverlays
         warmEyeCareFilter={settings.warmEyeCareFilter}
         isBedtime={isBedtime}
+        bedtimeStart={settings.bedtimeStart}
+        bedtimeEnd={settings.bedtimeEnd}
         isDailyLimitReached={isDailyLimitReached}
         eyeRestRemainingSec={eyeRestRemainingSec}
         childName={settings.childName}
         onSkipEyeRest={() => setEyeRestRemainingSec(null)}
-        onOpenParent={() => handleNavigate('parent')}
+        onOpenParent={() => {
+          stopSpeaking();
+          setParentInitialTab('limits');
+          setScreen('parent');
+        }}
         isOnParentScreen={screen === 'parent'}
       />
     </div>

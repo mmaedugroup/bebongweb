@@ -6,6 +6,8 @@ import { soundEngine } from '../services/soundEngine';
 interface HealthOverlaysProps {
   warmEyeCareFilter: boolean;
   isBedtime: boolean;
+  bedtimeStart?: string;
+  bedtimeEnd?: string;
   isDailyLimitReached: boolean;
   eyeRestRemainingSec: number | null;
   childName: string;
@@ -17,6 +19,8 @@ interface HealthOverlaysProps {
 export const HealthOverlays: React.FC<HealthOverlaysProps> = ({
   warmEyeCareFilter,
   isBedtime,
+  bedtimeStart = '20:30',
+  bedtimeEnd = '07:00',
   isDailyLimitReached,
   eyeRestRemainingSec,
   childName,
@@ -46,16 +50,19 @@ export const HealthOverlays: React.FC<HealthOverlaysProps> = ({
             <p className="mt-2 text-sm font-bold text-indigo-200">
               Đến giờ đi ngủ rồi! Thỏ Bông và lâu đài phép thuật cũng đi ngủ đây. Ngày mai chúng mình chơi tiếp nhé!
             </p>
+            <div className="mt-3 rounded-full bg-white/10 px-3.5 py-1 text-xs font-extrabold text-amber-200">
+              ⏰ Khung giờ khóa hiện tại: {bedtimeStart} – {bedtimeEnd}
+            </div>
             <button
               type="button"
               onClick={() => {
                 soundEngine.playTap();
                 onOpenParent();
               }}
-              className="mt-6 flex items-center gap-1.5 rounded-2xl bg-white/15 px-4 py-2 text-xs font-extrabold text-indigo-100 hover:bg-white/25"
+              className="mt-5 flex items-center gap-1.5 rounded-2xl bg-white/15 px-4 py-2.5 text-xs font-extrabold text-indigo-100 hover:bg-white/25"
             >
               <Lock className="h-3.5 w-3.5" />
-              <span>Ba mẹ mở khóa</span>
+              <span>Ba mẹ mở khóa / Tự đặt giờ</span>
             </button>
           </div>
         </div>
