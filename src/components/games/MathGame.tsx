@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Eye, Flame, Volume2 } from 'lucide-react';
+import { Eye, Flame, SkipForward, Volume2 } from 'lucide-react';
 import { ScreenId } from '../../types/app';
 import { useAppStore } from '../../store/useAppStore';
 import { GameShell } from './GameShell';
@@ -498,6 +498,22 @@ export const MathGame: React.FC<MathGameProps> = ({ onNavigate }) => {
             >
               <Volume2 className="h-4 w-4" />
               <span>Nghe đọc phép tính</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (locked) return;
+                stopSpeaking();
+                soundEngine.playTap();
+                setCountedIndices([]);
+                setFeedback(null);
+                setQuestion(nextQuestionForLevel(level));
+              }}
+              disabled={locked}
+              className="toy-btn inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-4 py-1.5 text-sm font-black text-amber-800 disabled:opacity-50"
+            >
+              <SkipForward className="h-4 w-4" />
+              <span>Đổi Bài Khác</span>
             </button>
 
             {level >= 4 && !showVisualHelper && (

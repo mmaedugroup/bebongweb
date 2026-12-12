@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { BookOpen, Lightbulb, Volume2, X } from 'lucide-react';
+import { BookOpen, Lightbulb, SkipForward, Volume2, X } from 'lucide-react';
 import { ScreenId } from '../../types/app';
 import { useAppStore } from '../../store/useAppStore';
 import {
@@ -120,6 +120,16 @@ export const VietnameseGame: React.FC<VietnameseGameProps> = ({ onNavigate }) =>
   const speakWordPrompt = useCallback((w: VietnameseSpellingWord) => {
     speakVi(`Bé Bông hãy ghép từ ${w.word}. ${w.spellingAudio}`);
   }, []);
+
+  const handleSwitchWord = () => {
+    if (locked) return;
+    stopSpeaking();
+    soundEngine.playTap();
+    setPickedPartIndices([]);
+    setPickedTone(null);
+    setFeedback(null);
+    setChallenge((prev) => buildChallenge(level, prev.item.id));
+  };
 
   useEffect(() => {
     if (!roundFinished && !showAlphabetBoard) {
@@ -399,6 +409,15 @@ export const VietnameseGame: React.FC<VietnameseGameProps> = ({ onNavigate }) =>
             >
               <Lightbulb className="h-4 w-4" />
               <span>{showHint ? 'Đang bật gợi ý' : 'Bật gợi ý'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSwitchWord}
+              disabled={locked}
+              className="toy-btn inline-flex items-center gap-1 rounded-full bg-amber-100 px-3.5 py-2 text-xs font-black text-amber-800 shadow-sm disabled:opacity-50"
+            >
+              <SkipForward className="h-3.5 w-3.5" />
+              <span>Đổi Từ Khác</span>
             </button>
           </div>
         </div>

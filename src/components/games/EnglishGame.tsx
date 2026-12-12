@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
-import { Mic, MicOff, Turtle, Volume2 } from 'lucide-react';
+import { Mic, MicOff, SkipForward, Turtle, Volume2 } from 'lucide-react';
 import { ScreenId } from '../../types/app';
 import { useAppStore } from '../../store/useAppStore';
 import { ENGLISH_SPEAK_ITEMS, EnglishSpeakItem, EnglishTheme } from '../../data/englishData';
@@ -114,6 +114,19 @@ export const EnglishGame: React.FC<EnglishGameProps> = ({ onNavigate }) => {
   const playModel = useCallback((item: EnglishSpeakItem, slow = false) => {
     speakEn(item.text, slow);
   }, []);
+
+  const handleSwitchWord = () => {
+    if (locked) return;
+    sessionRef.current?.stop();
+    stopSpeaking();
+    soundEngine.playTap();
+    setListening(false);
+    setMicVolume(0);
+    setWordMatches(null);
+    setHeardText(null);
+    setFeedback(null);
+    setCurrentItem((prev) => pickNextItem(level, themeFilter, prev.id));
+  };
 
   useEffect(() => {
     if (!roundFinished) {
@@ -452,6 +465,15 @@ export const EnglishGame: React.FC<EnglishGameProps> = ({ onNavigate }) => {
             >
               <Turtle className="h-5 w-5" />
               <span>Nghe Chậm</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleSwitchWord}
+              disabled={locked}
+              className="toy-btn flex items-center gap-2 rounded-2xl bg-amber-100 px-4 py-2.5 text-sm font-black text-amber-800 shadow-sm disabled:opacity-50"
+            >
+              <SkipForward className="h-4 w-4" />
+              <span>Đổi Từ Khác</span>
             </button>
           </div>
         </div>
