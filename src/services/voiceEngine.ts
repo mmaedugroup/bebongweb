@@ -145,6 +145,7 @@ export interface PronunciationResult {
   wordMatches: PronunciationWordMatch[];
   unsupportedOrDenied: boolean;
   noSpeechDetected: boolean;
+  speechError?: string;
 }
 
 export interface SpeakAlongSession {
@@ -153,8 +154,11 @@ export interface SpeakAlongSession {
 
 interface SpeechRecLike {
   lang: string;
+  continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
+  onsoundstart: (() => void) | null;
+  onspeechstart: (() => void) | null;
   onresult: ((ev: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
   onerror: ((ev: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -323,25 +327,17 @@ export function startPronunciationCheck(
   let stopped = false;
   let finished = false;
   const collectedAlternatives: string[] = [];
-  let micStream: MediaStream | null = null;
-  let audioCtx: AudioContext | null = null;
   let rafId: number | null = null;
   let rec: SpeechRecLike | null = null;
   let timeoutId: number | null = null;
   let silenceDebounceId: number | null = null;
+  let speechActive = false;
+  let lastError: string | undefined;
 
   const cleanup = () => {
     if (rafId !== null) cancelAnimationFrame(rafId);
     if (timeoutId !== null) window.clearTimeout(timeoutId);
     if (silenceDebounceId !== null) window.clearTimeout(silenceDebounceId);
-    if (micStream) {
-      micStream.getTracks().forEach((t) => t.stop());
-      micStream = null;
-    }
-    if (audioCtx) {
-      audioCtx.close().catch(() => undefined);
-      audioCtx = null;
-    }
     try {
       rec?.stop();
     } catch {
@@ -350,9 +346,10 @@ export function startPronunciationCheck(
     onVolume(0);
   };
 
-  const finish = (unsupportedOrDenied = false) => {
+  const finish = (unsupportedOrDenied = false, errCode?: string) => {
     if (finished) return;
     finished = true;
+    if (errCode) lastError = errCode;
     cleanup();
 
     if (unsupportedOrDenied) {
@@ -367,6 +364,7 @@ export function startPronunciationCheck(
           .map((w) => ({ word: w, matched: false })),
         unsupportedOrDenied: true,
         noSpeechDetected: false,
+        speechError: lastError,
       });
       return;
     }
@@ -379,6 +377,7 @@ export function startPronunciationCheck(
       wordMatches: evalRes.wordMatches,
       unsupportedOrDenied: false,
       noSpeechDetected: collectedAlternatives.every((a) => !a.trim()),
+      speechError: lastError,
     });
   };
 
@@ -392,50 +391,36 @@ export function startPronunciationCheck(
     return { stop: () => finish(true) };
   }
 
-  // Optional microphone volume visualizer for dancing rainbow bars
-  if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-    navigator.mediaDevices
-      .getUserMedia({ audio: true })
-      .then((stream) => {
-        if (stopped || finished) {
-          stream.getTracks().forEach((t) => t.stop());
-          return;
-        }
-        micStream = stream;
-        const Ctx =
-          window.AudioContext ||
-          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-        if (!Ctx) return;
-        audioCtx = new Ctx();
-        const source = audioCtx.createMediaStreamSource(stream);
-        const analyser = audioCtx.createAnalyser();
-        analyser.fftSize = 256;
-        source.connect(analyser);
-        const data = new Uint8Array(analyser.frequencyBinCount);
-
-        const tick = () => {
-          if (stopped || finished) return;
-          analyser.getByteFrequencyData(data);
-          let sum = 0;
-          for (let i = 0; i < data.length; i += 1) sum += data[i];
-          const avg = sum / data.length / 255;
-          onVolume(Math.min(1, avg * 3.5));
-          rafId = requestAnimationFrame(tick);
-        };
-        tick();
-      })
-      .catch(() => {
-        // SpeechRecognition handles permission errors separately if denied
-      });
-  }
+  // Smooth visualizer without opening a competing getUserMedia stream
+  // (getUserMedia + SpeechRecognition in parallel steals mic access on Android/iOS tablets)
+  const startMs = performance.now();
+  const animateBars = () => {
+    if (stopped || finished) return;
+    const t = (performance.now() - startMs) / 1000;
+    const base = speechActive ? 0.55 : 0.22;
+    const wave = Math.abs(Math.sin(t * (speechActive ? 11 : 5))) * (speechActive ? 0.42 : 0.25);
+    onVolume(Math.min(1, base + wave));
+    rafId = requestAnimationFrame(animateBars);
+  };
+  animateBars();
 
   try {
     rec = new SpeechRecognitionCtor();
     rec.lang = 'en-US';
+    rec.continuous = false;
     rec.interimResults = true;
     rec.maxAlternatives = 5;
 
+    rec.onsoundstart = () => {
+      speechActive = true;
+    };
+
+    rec.onspeechstart = () => {
+      speechActive = true;
+    };
+
     rec.onresult = (ev) => {
+      speechActive = true;
       let hasFinal = false;
       for (let i = 0; i < ev.results.length; i += 1) {
         const resultItem = ev.results[i] as ArrayLike<{ transcript: string }> & { isFinal?: boolean };
@@ -461,15 +446,15 @@ export function startPronunciationCheck(
 
       if (collectedAlternatives.length > 0) {
         if (silenceDebounceId !== null) window.clearTimeout(silenceDebounceId);
-        silenceDebounceId = window.setTimeout(() => finish(false), 950);
+        silenceDebounceId = window.setTimeout(() => finish(false), 1000);
       }
     };
 
     rec.onerror = (ev) => {
       if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
-        finish(true);
+        finish(true, ev.error);
       } else {
-        finish(false);
+        finish(false, ev.error);
       }
     };
 
@@ -482,10 +467,10 @@ export function startPronunciationCheck(
     finish(true);
   }
 
-  // Max 4 seconds listen window for snappy feedback
+  // Max 5.5 seconds listen window (finishes in ~220ms as soon as speech passes)
   timeoutId = window.setTimeout(() => {
     finish(false);
-  }, 4000);
+  }, 5500);
 
   return {
     stop: () => {

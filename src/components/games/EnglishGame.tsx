@@ -214,6 +214,7 @@ export const EnglishGame: React.FC<EnglishGameProps> = ({ onNavigate }) => {
 
   const handleStartMic = () => {
     if (locked || listening) return;
+    stopSpeaking();
     soundEngine.unlockAudio();
     soundEngine.playTap();
     setListening(true);
@@ -221,91 +222,117 @@ export const EnglishGame: React.FC<EnglishGameProps> = ({ onNavigate }) => {
     setWordMatches(null);
     setHeardText(null);
 
-    sessionRef.current = startPronunciationCheck(
-      currentItem.text,
-      currentItem.phoneticAliases,
-      (lvl) => setMicVolume(lvl),
-      (res) => {
-        setListening(false);
-        setMicVolume(0);
+    let cancelledBeforeStart = false;
+    const startTimer = window.setTimeout(() => {
+      if (cancelledBeforeStart) return;
+      sessionRef.current = startPronunciationCheck(
+        currentItem.text,
+        currentItem.phoneticAliases,
+        (lvl) => setMicVolume(lvl),
+        (res) => {
+          setListening(false);
+          setMicVolume(0);
 
-        if (res.unsupportedOrDenied) {
-          setMicUnsupported(true);
-          setFeedback({
-            type: 'try',
-            message:
-              'Trình duyệt chưa cấp quyền Micro hoặc chưa hỗ trợ chấm phát âm. Ba mẹ hãy mở app trên Chrome và cho phép Micro nhé!',
-          });
-          return;
-        }
-
-        setWordMatches(res.wordMatches);
-        setHeardText(res.heardTranscript || null);
-
-        if (res.passed) {
-          setLocked(true);
-          recordAttempt('english', true, currentItem.text, level);
-          soundEngine.playCorrect();
-
-          const isSuper = res.scorePct >= 80;
-          const starsEarned = isSuper ? 3 : 2;
-          const gemsEarned = isSuper ? 2 : 1;
-
-          if (isSuper) {
-            confetti({ particleCount: 40, spread: 55, origin: { y: 0.65 } });
+          if (res.unsupportedOrDenied) {
+            setMicUnsupported(true);
+            setFeedback({
+              type: 'try',
+              message:
+                'Trình duyệt chưa cấp quyền Micro hoặc chưa hỗ trợ chấm phát âm. Ba mẹ hãy mở app trên Chrome và cho phép Micro nhé!',
+            });
+            return;
           }
 
-          setFeedback({
-            type: 'success',
-            message: isSuper
-              ? `Xuất sắc quá Bé Bông ơi! "${currentItem.text}" (${currentItem.viMeaning}) siêu chuẩn! +${starsEarned} ⭐`
-              : `Giỏi lắm! Bông đọc "${currentItem.text}" (${currentItem.viMeaning}) rất tốt rồi! +${starsEarned} ⭐`,
-          });
+          setWordMatches(res.wordMatches);
+          setHeardText(res.heardTranscript || null);
 
-          let moved = false;
-          const proceed = () => {
-            if (moved) return;
-            moved = true;
-            if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
-            advanceOrFinish(starsEarned, gemsEarned);
-          };
+          if (res.passed) {
+            setLocked(true);
+            recordAttempt('english', true, currentItem.text, level);
+            soundEngine.playCorrect();
 
-          // Safety fallback in case SpeechSynthesis callbacks don't fire
-          advanceTimerRef.current = window.setTimeout(proceed, 8500);
+            const isSuper = res.scorePct >= 80;
+            const starsEarned = isSuper ? 3 : 2;
+            const gemsEarned = isSuper ? 2 : 1;
 
-          // Speak explicit confirmation + Vietnamese meaning + English answer (helps improve even on lenient pass)
-          speakVi(
-            isSuper
-              ? `Xuất sắc quá Bé Bông ơi! ${currentItem.viMeaning}, tiếng Anh là`
-              : `Giỏi lắm Bé Bông! Bông nghe lại để nói tròn vành hơn nữa nhé`,
-            0.98,
-            () => {
-              speakEn(currentItem.text, false, () => {
-                advanceTimerRef.current = window.setTimeout(proceed, 450);
+            if (isSuper) {
+              confetti({ particleCount: 40, spread: 55, origin: { y: 0.65 } });
+            }
+
+            setFeedback({
+              type: 'success',
+              message: isSuper
+                ? `Xuất sắc quá Bé Bông ơi! "${currentItem.text}" (${currentItem.viMeaning}) siêu chuẩn! +${starsEarned} ⭐`
+                : `Giỏi lắm! Bông đọc "${currentItem.text}" (${currentItem.viMeaning}) rất tốt rồi! +${starsEarned} ⭐`,
+            });
+
+            let moved = false;
+            const proceed = () => {
+              if (moved) return;
+              moved = true;
+              if (advanceTimerRef.current !== null) window.clearTimeout(advanceTimerRef.current);
+              advanceOrFinish(starsEarned, gemsEarned);
+            };
+
+            // Safety fallback in case SpeechSynthesis callbacks don't fire
+            advanceTimerRef.current = window.setTimeout(proceed, 8500);
+
+            // Speak explicit confirmation + Vietnamese meaning + English answer (helps improve even on lenient pass)
+            speakVi(
+              isSuper
+                ? `Xuất sắc quá Bé Bông ơi! ${currentItem.viMeaning}, tiếng Anh là`
+                : `Giỏi lắm Bé Bông! Bông nghe lại để nói tròn vành hơn nữa nhé`,
+              0.98,
+              () => {
+                speakEn(currentItem.text, false, () => {
+                  advanceTimerRef.current = window.setTimeout(proceed, 450);
+                });
+              }
+            );
+          } else {
+            recordAttempt('english', false, currentItem.text, level);
+            soundEngine.playWrong();
+            if (res.speechError === 'audio-capture') {
+              speakVi('Chưa mở được Micro trên máy, ba mẹ kiểm tra quyền Micro giúp bé nhé!');
+              setFeedback({
+                type: 'try',
+                message:
+                  'Chưa mở được Micro trên máy (có thể trình duyệt chưa được cấp quyền Micro hoặc app khác đang dùng Mic).',
+              });
+            } else if (res.speechError === 'network') {
+              speakVi('Mạng hơi yếu nên chưa nhận diện được giọng nói, mình thử lại nhé!');
+              setFeedback({
+                type: 'try',
+                message: 'Cần kết nối Wi-Fi ổn định để nhận diện giọng nói tiếng Anh nhé!',
+              });
+            } else if (res.noSpeechDetected) {
+              speakVi('Thỏ chưa nghe rõ, Bé Bông nói to hơn một chút nhé!');
+              setFeedback({
+                type: 'try',
+                message: 'Thỏ chưa nghe thấy tiếng Bé Bông. Bông bấm Micro và nói to hơn một chút nhé!',
+              });
+            } else {
+              speakVi('Gần đúng rồi! Bông nghe chậm lại một chút rồi đọc lại nhé!', 0.98, () => {
+                speakEn(currentItem.text, true);
+              });
+              setFeedback({
+                type: 'try',
+                message: 'Gần đúng rồi! Bông nghe chậm lại câu mẫu rồi đọc lại nhé!',
               });
             }
-          );
-        } else {
-          recordAttempt('english', false, currentItem.text, level);
-          soundEngine.playWrong();
-          if (res.noSpeechDetected) {
-            speakVi('Thỏ chưa nghe rõ, Bé Bông nói to hơn một chút nhé!');
-            setFeedback({
-              type: 'try',
-              message: 'Thỏ chưa nghe thấy tiếng Bé Bông. Bông bấm Micro và nói to hơn một chút nhé!',
-            });
-          } else {
-            speakVi('Gần đúng rồi! Bông nghe chậm lại một chút rồi đọc lại nhé!', 0.98, () => {
-              speakEn(currentItem.text, true);
-            });
-            setFeedback({
-              type: 'try',
-              message: 'Gần đúng rồi! Bông nghe chậm lại câu mẫu rồi đọc lại nhé!',
-            });
           }
         }
-      }
-    );
+      );
+    }, 140);
+
+    sessionRef.current = {
+      stop: () => {
+        cancelledBeforeStart = true;
+        window.clearTimeout(startTimer);
+        setListening(false);
+        setMicVolume(0);
+      },
+    };
   };
 
   return (
